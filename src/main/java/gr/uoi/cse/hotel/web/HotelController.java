@@ -1,5 +1,6 @@
 package gr.uoi.cse.hotel.web;
 
+import gr.uoi.cse.hotel.dto.*;
 import gr.uoi.cse.hotel.model.*;
 import gr.uoi.cse.hotel.service.HotelManager;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -63,9 +64,11 @@ public class HotelController {
 			@RequestParam(defaultValue = "reception") String actor,
 			@RequestParam(defaultValue = "true") boolean sendConfirmation, RedirectAttributes f) {
 		try {
-			Reservation r = manager.createReservation(guestId, roomId, checkIn, checkOut, adults, children, breakfast,
-					parking, airportTransfer, specialRequests, source, promoCode, deposit, paymentMethod, actor,
-					sendConfirmation);
+			// replaced with ReservationRequest DTO
+			ReservationRequest request = new ReservationRequest(guestId, roomId, checkIn, checkOut, adults, children,
+				breakfast, parking, airportTransfer, specialRequests, source, promoCode, deposit, paymentMethod,
+				actor, sendConfirmation);
+			Reservation r = manager.createReservation(request);
 			f.addFlashAttribute("message", "Reservation " + r.getCode() + " created");
 			return "redirect:/reservations/" + r.getId();
 
@@ -104,8 +107,11 @@ public class HotelController {
 			@RequestParam(required = false) String promoCode, @RequestParam(defaultValue = "reception") String actor,
 			@RequestParam(defaultValue = "true") boolean notifyGuest, RedirectAttributes f) {
 		try {
-			manager.updateReservation(id, roomId, checkIn, checkOut, adults, children, breakfast, parking,
-					airportTransfer, specialRequests, source, promoCode, actor, notifyGuest);
+			// replaced with ReservationUpdateRequest DTO
+			ReservationUpdateRequest request = new ReservationUpdateRequest(id, roomId, checkIn, checkOut, adults,
+				children, breakfast, parking, airportTransfer, specialRequests, source, promoCode, actor,
+				notifyGuest);
+			manager.updateReservation(request);
 			f.addFlashAttribute("message", "Reservation updated");
 			return "redirect:/reservations/" + id;
 
@@ -198,9 +204,10 @@ public class HotelController {
 		m.addAttribute("rooms", manager.activeRooms());
 		if (roomId != null)
 			try {
-				m.addAttribute("quote", manager.quoteReservation(roomId, checkIn, checkOut, adults, children, breakfast,
-						parking, transfer, promoCode, vip));
-
+				// replaced with PriceQuoteRequest DTO
+				PriceQuoteRequest request = new PriceQuoteRequest(roomId, checkIn, checkOut, adults, children, breakfast,
+					parking, transfer, promoCode, vip);
+			m.addAttribute("quote", manager.quoteReservation(request));
 			} catch (RuntimeException e) {
 				m.addAttribute("error", e.getMessage());
 
@@ -236,7 +243,8 @@ public class HotelController {
 			@RequestParam(defaultValue = "reception") String actor,
 			@RequestParam(defaultValue = "true") boolean sendWelcome, RedirectAttributes f) {
 		try {
-			manager.createGuest(firstName, lastName, email, phone, country, documentNumber, vip, actor, sendWelcome);
+			GuestDetails details = new GuestDetails(firstName, lastName, email, phone, country, documentNumber, vip);
+			manager.createGuest(details, actor, sendWelcome);
 			f.addFlashAttribute("message", "Guest created");
 			return "redirect:/guests";
 
@@ -255,7 +263,8 @@ public class HotelController {
 			@RequestParam(defaultValue = "reception") String actor,
 			@RequestParam(defaultValue = "true") boolean sendNotice, RedirectAttributes f) {
 		try {
-			manager.updateGuest(id, firstName, lastName, email, phone, country, documentNumber, vip, actor, sendNotice);
+			GuestDetails details = new GuestDetails(firstName, lastName, email, phone, country, documentNumber, vip);
+			manager.updateGuest(id, details, actor, sendNotice);
 			f.addFlashAttribute("message", "Guest updated");
 			return "redirect:/guests";
 
