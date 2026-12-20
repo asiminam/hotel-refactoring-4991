@@ -166,6 +166,10 @@ public class HotelManager {
 		// replaced the if statement with throwIfInvalid
 		throwIfInvalid(errors);
 
+		// restored the original status check for edits
+		if (r.getStatus() == ReservationStatus.CHECKED_OUT || r.getStatus() == ReservationStatus.CANCELLED)
+			throw new IllegalStateException("Completed or cancelled reservation cannot be edited");
+
 		Room room = rooms.findById(request.roomId()).orElseThrow(() -> new IllegalArgumentException("Room not found"));
 		
 		// replaced the if statements with ensureRoomAvailable

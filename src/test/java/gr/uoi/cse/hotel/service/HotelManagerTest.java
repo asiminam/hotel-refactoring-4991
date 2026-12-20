@@ -198,6 +198,34 @@ class HotelManagerTest {
 
 	}
 
+	// added test to keep the original rule that cancelled reservations cannot be edited
+	@Test
+	void cannotEditCancelledReservation() {
+		Reservation r = reservation(ReservationStatus.CANCELLED, new BigDecimal("200"));
+		when(reservations.findById(5L)).thenReturn(Optional.of(r));
+		LocalDate in = LocalDate.now().plusDays(20);
+		LocalDate out = LocalDate.now().plusDays(22);
+
+		assertThrows(IllegalStateException.class, () -> manager.updateReservation(
+				new ReservationUpdateRequest(5L, 1L, in, out, 1, 0, false, false, false, null, "DIRECT", null,
+						"test", false)));
+
+	}
+
+	// added test to keep the original rule that completed reservations cannot be edited
+	@Test
+	void cannotEditCheckedOutReservation() {
+		Reservation r = reservation(ReservationStatus.CHECKED_OUT, new BigDecimal("200"));
+		when(reservations.findById(5L)).thenReturn(Optional.of(r));
+		LocalDate in = LocalDate.now().plusDays(20);
+		LocalDate out = LocalDate.now().plusDays(22);
+
+		assertThrows(IllegalStateException.class, () -> manager.updateReservation(
+				new ReservationUpdateRequest(5L, 1L, in, out, 1, 0, false, false, false, null, "DIRECT", null,
+						"test", false)));
+
+	}
+
 	// added test for createGuest method to ensure it creates a guest with correct details and adds to outbox
 	@Test
 	void createsGuestFromDetails() {
