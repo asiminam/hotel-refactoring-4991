@@ -28,7 +28,9 @@ public class HotelManager {
 
 	// added PricingCalculator 
 	private final PricingCalculator pricing = new PricingCalculator();
-	
+	// added ReservationValidator
+	private final ReservationValidator reservationValidator = new ReservationValidator();
+
 	public HotelManager(RoomRepository r, GuestRepository g, ReservationRepository b, PaymentRepository p,
 			EventRepository e) {
 		rooms = r;
@@ -106,37 +108,12 @@ public class HotelManager {
 	// replaced all parameters with the ReservationRequest object
 	public Reservation createReservation(ReservationRequest request) {
 
-		List<String> errors = new ArrayList<>();
-
-		if (request.guestId() == null)
-			errors.add("Guest is required");
-		if (request.roomId() == null)
-			errors.add("Room is required");
-
-		if (request.checkIn() == null)
-			errors.add("Check-in date is required");
-		if (request.checkOut() == null)
-			errors.add("Check-out date is required");
-
-		if (request.checkIn() != null && request.checkOut() != null && !request.checkOut().isAfter(request.checkIn()))
-			errors.add("Check-out must be after check-in");
-
-		if (request.checkIn() != null && request.checkIn().isBefore(LocalDate.now()))
-			errors.add("Check-in cannot be in the past");
-
-		if (request.adults() < 1)
-			errors.add("At least one adult is required");
-		if (request.children() < 0)
-			errors.add("Children cannot be negative");
-
-		if (request.specialRequests() != null && request.specialRequests().length() > 1000)
-			errors.add("Special requests must not exceed 1000 characters");
-
-		if (request.source() == null || !List.of("DIRECT", "PHONE", "BOOKING_SITE", "AGENCY").contains(request.source()))
-			errors.add("A valid source is required");
-
-		if (!errors.isEmpty())
-			throw new IllegalArgumentException(String.join("; ", errors));
+		// replaced the if statements with ReservationValidator
+		List<String> errors = reservationValidator.validate(request.guestId(), request.roomId(), request.checkIn(),
+				request.checkOut(), request.adults(), request.children(), request.specialRequests(), request.source(),
+				true);
+		// replaced the if statement with throwIfInvalid
+		throwIfInvalid(errors);
 
 		Guest guest = guests.findById(request.guestId()).orElseThrow(() -> new IllegalArgumentException("Guest not found"));
 		Room room = rooms.findById(request.roomId()).orElseThrow(() -> new IllegalArgumentException("Room not found"));
@@ -198,33 +175,13 @@ public class HotelManager {
 	public Reservation updateReservation(ReservationUpdateRequest request) {
 
 		Reservation r = getReservation(request.id());
-		List<String> errors = new ArrayList<>();
 
-		if (request.roomId() == null)
-			errors.add("Room is required");
-		if (request.checkIn() == null)
-			errors.add("Check-in date is required");
-		if (request.checkOut() == null)
-			errors.add("Check-out date is required");
-
-		if (request.checkIn() != null && request.checkOut() != null && !request.checkOut().isAfter(request.checkIn()))
-			errors.add("Check-out must be after check-in");
-		if (request.checkIn() != null && request.checkIn().isBefore(LocalDate.now()))
-			errors.add("Check-in cannot be in the past");
-
-		if (request.adults() < 1)
-			errors.add("At least one adult is required");
-		if (request.children() < 0)
-			errors.add("Children cannot be negative");
-		if (request.specialRequests() != null && request.specialRequests().length() > 1000)
-			errors.add("Special requests must not exceed 1000 characters");
-		if (request.source() == null || !List.of("DIRECT", "PHONE", "BOOKING_SITE", "AGENCY").contains(request.source()))
-			errors.add("A valid source is required");
-
-		if (!errors.isEmpty())
-			throw new IllegalArgumentException(String.join("; ", errors));
-		if (r.getStatus() == ReservationStatus.CHECKED_OUT || r.getStatus() == ReservationStatus.CANCELLED)
-			throw new IllegalStateException("Completed or cancelled reservation cannot be edited");
+		// replaced the if statements with ReservationValidator
+		List<String> errors = reservationValidator.validate(null, request.roomId(), request.checkIn(),
+				request.checkOut(), request.adults(), request.children(), request.specialRequests(), request.source(),
+				false);
+		// replaced the if statement with throwIfInvalid
+		throwIfInvalid(errors);
 
 		Room room = rooms.findById(request.roomId()).orElseThrow(() -> new IllegalArgumentException("Room not found"));
 		if (!room.isActive())
@@ -578,6 +535,12 @@ public class HotelManager {
 	private String clean(String s) {
 		return s == null || s.isBlank() ? null : s.trim();
 
+	}
+
+	// added throwIfInvalid method for ReservationValidator errors
+	private void throwIfInvalid(List<String> errors) {
+		if (!errors.isEmpty())
+			throw new IllegalArgumentException(String.join("; ", errors));
 	}
 
 }
