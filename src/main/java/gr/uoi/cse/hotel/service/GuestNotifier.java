@@ -3,11 +3,7 @@ package gr.uoi.cse.hotel.service;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/**
- * Holds the simulated email outbox. The previous code scattered outbox string
- * construction across many methods in HotelManager; this collaborator keeps the
- * message format in one place.
- */
+// Service that sends notifications to guests
 public class GuestNotifier {
 
 	private final List<String> outbox = new CopyOnWriteArrayList<>();

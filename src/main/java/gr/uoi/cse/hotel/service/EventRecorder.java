@@ -6,11 +6,7 @@ import gr.uoi.cse.hotel.repository.EventRepository;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * Small collaborator that wraps the event repository. It removes the repeated
- * {@code new HotelEvent(...)} construction from HotelManager and gives audit
- * logging a single responsibility.
- */
+// Service that records hotel events
 public class EventRecorder {
 
 	private final EventRepository events;
