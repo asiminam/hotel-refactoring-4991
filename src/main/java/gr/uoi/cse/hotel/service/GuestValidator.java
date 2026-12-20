@@ -5,14 +5,14 @@ import gr.uoi.cse.hotel.dto.GuestDetails;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Owns the guest-profile validation rules shared by guest creation and guest
- * update. Email uniqueness is checked by the caller because create and update
- * exclude a different set of existing records.
- */
+// Service that validates guest details before creation or update
 public class GuestValidator {
 
 	public List<String> validate(GuestDetails details) {
+		return validate(details, false);
+	}
+
+	public List<String> validate(GuestDetails details, boolean emailAlreadyRegistered) {
 		List<String> errors = new ArrayList<>();
 
 		if (details.firstName() == null || details.firstName().trim().length() < 2)
@@ -21,6 +21,8 @@ public class GuestValidator {
 			errors.add("Last name must contain at least 2 characters");
 		if (details.email() == null || !details.email().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))
 			errors.add("Valid email is required");
+		if (emailAlreadyRegistered)
+			errors.add("Email already registered");
 		if (details.phone() != null && !details.phone().isBlank() && !details.phone().matches("[+0-9 ()-]{7,25}"))
 			errors.add("Invalid phone");
 		if (details.country() == null || details.country().isBlank())

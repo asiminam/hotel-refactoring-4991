@@ -345,18 +345,18 @@ public class HotelManager {
 	// replaced guest-related parameters with the GuestDetails object
 	public Guest createGuest(GuestDetails details, String actor, boolean sendWelcome) {
 
-		// replaced the if statements with GuestValidator
-		List<String> errors = guestValidator.validate(details);
-		if (details.email() != null && guests.findByEmailIgnoreCase(details.email().trim()).isPresent())
-			errors.add("Email already registered");
+		// replaced the if statements with GuestValidator and kept the original email check order
+		boolean emailAlreadyRegistered = details.email() != null
+				&& guests.findByEmailIgnoreCase(details.email().trim()).isPresent();
+		List<String> errors = guestValidator.validate(details, emailAlreadyRegistered);
 		// replaced the if statement with throwIfInvalid
 		throwIfInvalid(errors);
 
-		Guest g = new Guest(details.firstName().trim(), details.lastName().trim(), details.email().trim().toLowerCase(), clean(details.phone()), details.country().trim(),
-				clean(details.documentNumber()));
-		g.setVip(details.vip());
+		// replaced the copied field assignments with applyGuestDetails
+		Guest g = new Guest();
+		applyGuestDetails(g, details);
 		g = guests.save(g);
-		
+
 		// replaced event.save with recorder.record
 		recorder.record("GUEST", g.getId(), "CREATED", actor, "email=" + g.getEmail() + ", vip=" + details.vip());
 
@@ -372,25 +372,19 @@ public class HotelManager {
 	public Guest updateGuest(Long id, GuestDetails details, String actor, boolean sendNotice) {
 		Guest g = getGuest(id);
 
-		// replaced the if statements with GuestValidator
-	    List<String> errors = guestValidator.validate(details);
+		// replaced the if statements with GuestValidator and kept the original email check order
 		Optional<Guest> old = details.email() == null ? Optional.empty()
 				: guests.findByEmailIgnoreCase(details.email().trim());
-		if (old.isPresent() && !old.get().getId().equals(id))
-			errors.add("Email already registered");
+		boolean emailAlreadyRegistered = old.isPresent() && !old.get().getId().equals(id);
+		List<String> errors = guestValidator.validate(details, emailAlreadyRegistered);
 		// replaced the if statement with throwIfInvalid
 		throwIfInvalid(errors);
 
 		String changes = g.getEmail() + "->" + details.email();
-		g.setFirstName(details.firstName().trim());
-		g.setLastName(details.lastName().trim());
-		g.setEmail(details.email().trim().toLowerCase());
-		g.setPhone(clean(details.phone()));
-		g.setCountry(details.country().trim());
-		g.setDocumentNumber(clean(details.documentNumber()));
-		g.setVip(details.vip());
+		// replaced the copied field assignments with applyGuestDetails
+		applyGuestDetails(g, details);
 		guests.save(g);
-		
+
 		// replaced event.save with recorder.record
 		recorder.record("GUEST", id, "UPDATED", actor, changes);
 
@@ -510,6 +504,16 @@ public class HotelManager {
 	private String clean(String s) {
 		return s == null || s.isBlank() ? null : s.trim();
 
+	}
+
+	private void applyGuestDetails(Guest g, GuestDetails details) {
+		g.setFirstName(details.firstName().trim());
+		g.setLastName(details.lastName().trim());
+		g.setEmail(details.email().trim().toLowerCase());
+		g.setPhone(clean(details.phone()));
+		g.setCountry(details.country().trim());
+		g.setDocumentNumber(clean(details.documentNumber()));
+		g.setVip(details.vip());
 	}
 
 	// added throwIfInvalid method for ReservationValidator errors

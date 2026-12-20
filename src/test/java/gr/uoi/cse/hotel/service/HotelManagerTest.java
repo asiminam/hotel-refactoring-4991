@@ -274,6 +274,20 @@ class HotelManagerTest {
 
 	}
 
+	// added test to keep the original error message order after moving email uniqueness into GuestValidator
+	@Test
+	void guestValidationKeepsOriginalErrorMessageOrder() {
+		when(guests.findByEmailIgnoreCase("maria@example.com")).thenReturn(Optional.of(guest));
+		GuestDetails details = new GuestDetails("Nikos", "Pappas", "maria@example.com", "12", "Greece", "AB123",
+				false);
+
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+				() -> manager.createGuest(details, "test", false));
+
+		assertEquals("Email already registered; Invalid phone", e.getMessage());
+
+	}
+
 	private Reservation reservation(ReservationStatus status, BigDecimal total) {
 		Reservation r = new Reservation();
 		r.setGuest(guest);
