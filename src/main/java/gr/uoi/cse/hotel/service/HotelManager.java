@@ -26,10 +26,12 @@ public class HotelManager {
 	private final EventRepository events;
 	private final List<String> outbox = new CopyOnWriteArrayList<>();
 
-	// added PricingCalculator 
+	// added PricingCalculator
 	private final PricingCalculator pricing = new PricingCalculator();
 	// added ReservationValidator
 	private final ReservationValidator reservationValidator = new ReservationValidator();
+	// added GuestValidator
+	private final GuestValidator guestValidator = new GuestValidator();
 
 	public HotelManager(RoomRepository r, GuestRepository g, ReservationRepository b, PaymentRepository p,
 			EventRepository e) {
@@ -373,21 +375,14 @@ public class HotelManager {
 
 	// replaced guest-related parameters with the GuestDetails object
 	public Guest createGuest(GuestDetails details, String actor, boolean sendWelcome) {
-		List<String> e = new ArrayList<>();
-		if (details.firstName() == null || details.firstName().trim().length() < 2)
-			e.add("First name must contain at least 2 characters");
-		if (details.lastName() == null || details.lastName().trim().length() < 2)
-			e.add("Last name must contain at least 2 characters");
-		if (details.email() == null || !details.email().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))
-			e.add("Valid email is required");
+
+		// replaced the if statements with GuestValidator
+		List<String> errors = guestValidator.validate(details);
 		if (details.email() != null && guests.findByEmailIgnoreCase(details.email().trim()).isPresent())
-			e.add("Email already registered");
-		if (details.phone() != null && !details.phone().isBlank() && !details.phone().matches("[+0-9 ()-]{7,25}"))
-			e.add("Invalid phone");
-		if (details.country() == null || details.country().isBlank())
-			e.add("Country is required");
-		if (!e.isEmpty())
-			throw new IllegalArgumentException(String.join("; ", e));
+			errors.add("Email already registered");
+		// replaced the if statement with throwIfInvalid
+		throwIfInvalid(errors);
+
 		Guest g = new Guest(details.firstName().trim(), details.lastName().trim(), details.email().trim().toLowerCase(), clean(details.phone()), details.country().trim(),
 				clean(details.documentNumber()));
 		g.setVip(details.vip());
@@ -403,22 +398,16 @@ public class HotelManager {
 	// replaced guest-related parameters with the GuestDetails object
 	public Guest updateGuest(Long id, GuestDetails details, String actor, boolean sendNotice) {
 		Guest g = getGuest(id);
-		List<String> e = new ArrayList<>();
-		if (details.firstName() == null || details.firstName().trim().length() < 2)
-			e.add("First name must contain at least 2 characters");
-		if (details.lastName() == null || details.lastName().trim().length() < 2)
-			e.add("Last name must contain at least 2 characters");
-		if (details.email() == null || !details.email().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))
-			e.add("Valid email is required");
-		Optional<Guest> old = details.email() == null ? Optional.empty() : guests.findByEmailIgnoreCase(details.email().trim());
+
+		// replaced the if statements with GuestValidator
+	    List<String> errors = guestValidator.validate(details);
+		Optional<Guest> old = details.email() == null ? Optional.empty()
+				: guests.findByEmailIgnoreCase(details.email().trim());
 		if (old.isPresent() && !old.get().getId().equals(id))
-			e.add("Email already registered");
-		if (details.phone() != null && !details.phone().isBlank() && !details.phone().matches("[+0-9 ()-]{7,25}"))
-			e.add("Invalid phone");
-		if (details.country() == null || details.country().isBlank())
-			e.add("Country is required");
-		if (!e.isEmpty())
-			throw new IllegalArgumentException(String.join("; ", e));
+			errors.add("Email already registered");
+		// replaced the if statement with throwIfInvalid
+		throwIfInvalid(errors);
+		
 		String changes = g.getEmail() + "->" + details.email();
 		g.setFirstName(details.firstName().trim());
 		g.setLastName(details.lastName().trim());
