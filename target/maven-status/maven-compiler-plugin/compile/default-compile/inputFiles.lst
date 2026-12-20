@@ -18,6 +18,8 @@
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/repository/PaymentRepository.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/repository/ReservationRepository.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/repository/RoomRepository.java
+/Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/EventRecorder.java
+/Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/GuestNotifier.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/GuestValidator.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/HotelManager.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/PricingCalculator.java
