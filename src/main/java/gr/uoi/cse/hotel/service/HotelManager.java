@@ -100,10 +100,10 @@ public class HotelManager {
 		if (request.adults() < 1 || request.adults() + request.children() > room.getCapacity())
 			throw new IllegalArgumentException("Guest count exceeds room capacity");
 
-		// replaced the for loop with the PricingCalculator
-		PriceBreakdown breakdown = pricing.calculate(room, request.checkIn(), request.checkOut(), request.adults(),
-		request.children(), request.breakfast(), request.parking(), request.transfer(), request.promoCode(),
-		request.vip());
+		// replaced the for loop with the PricingCalculator and a PricingRequest parameter object
+		PriceBreakdown breakdown = pricing.calculate(new PricingRequest(room, request.checkIn(), request.checkOut(),
+				request.adults(), request.children(), request.breakfast(), request.parking(), request.transfer(),
+				request.promoCode(), request.vip()));
 
 		return breakdown.totalAmount();
 	}
@@ -113,10 +113,8 @@ public class HotelManager {
 	// replaced all parameters with the ReservationRequest object
 	public Reservation createReservation(ReservationRequest request) {
 
-		// replaced the if statements with ReservationValidator
-		List<String> errors = reservationValidator.validate(request.guestId(), request.roomId(), request.checkIn(),
-				request.checkOut(), request.adults(), request.children(), request.specialRequests(), request.source(),
-				true);
+		// replaced the long validator call with the ReservationRequest object
+		List<String> errors = reservationValidator.validate(request);
 		// replaced the if statement with throwIfInvalid
 		throwIfInvalid(errors);
 
@@ -127,19 +125,18 @@ public class HotelManager {
 		ensureRoomAvailable(room, request.adults(), request.children(), request.roomId(), request.checkIn(),
 				request.checkOut(), null);
 
-		// replaced the for loop with the PricingCalculator
-		PriceBreakdown price = pricing.calculate(room, request.checkIn(), request.checkOut(), request.adults(),
-				request.children(), request.breakfast(), request.parking(), request.airportTransfer(),
-				request.promoCode(), guest.isVip());
-				
-		LocalDateTime now = LocalDateTime.now();
-		
+		// replaced the for loop with the PricingCalculator and a PricingRequest parameter object
+		PriceBreakdown price = pricing.calculate(new PricingRequest(room, request.checkIn(), request.checkOut(),
+				request.adults(), request.children(), request.breakfast(), request.parking(), request.airportTransfer(),
+				request.promoCode(), guest.isVip()));
+
 		// replaced the Reservation constructor with buildNewReservation
 		Reservation r = buildNewReservation(request, guest, room, price);
 		r = reservations.save(r);
 
 		if (request.deposit() != null && request.deposit().compareTo(BigDecimal.ZERO) > 0)
-			recordPaymentInternal(r, request.deposit(), request.paymentMethod(), "DEPOSIT-" + r.getCode(), request.actor());
+			recordPaymentInternal(r, request.deposit(), request.paymentMethod(), "DEPOSIT-" + r.getCode(),
+					request.actor());
 
 		// replaced event.save with recorder.record
 		recorder.record("RESERVATION", r.getId(), "CREATED", request.actor(),
@@ -159,10 +156,8 @@ public class HotelManager {
 
 		Reservation r = getReservation(request.id());
 
-		// replaced the if statements with ReservationValidator
-		List<String> errors = reservationValidator.validate(null, request.roomId(), request.checkIn(),
-				request.checkOut(), request.adults(), request.children(), request.specialRequests(), request.source(),
-				false);
+		// replaced the long validator call with the ReservationUpdateRequest object
+		List<String> errors = reservationValidator.validate(request);
 		// replaced the if statement with throwIfInvalid
 		throwIfInvalid(errors);
 
@@ -171,19 +166,19 @@ public class HotelManager {
 			throw new IllegalStateException("Completed or cancelled reservation cannot be edited");
 
 		Room room = rooms.findById(request.roomId()).orElseThrow(() -> new IllegalArgumentException("Room not found"));
-		
+
 		// replaced the if statements with ensureRoomAvailable
 		ensureRoomAvailable(room, request.adults(), request.children(), request.roomId(), request.checkIn(),
 				request.checkOut(), request.id());
 
-		// replaced the for loop with the PricingCalculator
-		PriceBreakdown price = pricing.calculate(room, request.checkIn(), request.checkOut(), request.adults(),
-				request.children(), request.breakfast(), request.parking(), request.airportTransfer(),
-				request.promoCode(), r.getGuest().isVip());
+		// replaced the for loop with the PricingCalculator and a PricingRequest parameter object
+		PriceBreakdown price = pricing.calculate(new PricingRequest(room, request.checkIn(), request.checkOut(),
+				request.adults(), request.children(), request.breakfast(), request.parking(), request.airportTransfer(),
+				request.promoCode(), r.getGuest().isVip()));
 
 		String changes = "room=" + r.getRoom().getNumber() + "->" + room.getNumber() + ", dates=" + r.getCheckInDate()
-				+ "/" + r.getCheckOutDate() + "->" + request.checkIn() + "/" + request.checkOut() + ", total=" + r.getTotalAmount() + "->"
-				+ price.totalAmount();
+				+ "/" + r.getCheckOutDate() + "->" + request.checkIn() + "/" + request.checkOut() + ", total="
+				+ r.getTotalAmount() + "->" + price.totalAmount();
 
 		// replaced the Reservation setters with applyReservationChanges
 		applyReservationChanges(r, request, room, price);
@@ -206,7 +201,7 @@ public class HotelManager {
 
 		// replaced the if statements with ensureCancellable
 		ensureCancellable(r, reason);
-		
+
 		// replaced the cancellation fee calculation with cancellationFee
 		BigDecimal fee = cancellationFee(r, waiveFee);
 
@@ -230,10 +225,13 @@ public class HotelManager {
 
 	}
 
-	public Reservation checkIn(Long id, int actualAdults, int actualChildren, String documentNumber,
-			boolean roomInspected, String notes, String actor, boolean sendWelcome) {
+	public Reservation checkIn(Long id, CheckInRequest request) {
 
 		Reservation r = getReservation(id);
+		int actualAdults = request.actualAdults();
+		int actualChildren = request.actualChildren();
+		String documentNumber = request.documentNumber();
+		boolean roomInspected = request.roomInspected();
 		if (r.getStatus() != ReservationStatus.CONFIRMED)
 			throw new IllegalStateException("Only confirmed reservations can check in");
 		if (!LocalDate.now().equals(r.getCheckInDate()))
@@ -257,10 +255,10 @@ public class HotelManager {
 		rooms.save(r.getRoom());
 
 		// replaced event.save with recorder.record
-		recorder.record("RESERVATION", id, "CHECKED_IN", actor,
-				"guests=" + (actualAdults + actualChildren) + ", notes=" + clean(notes));
-		
-		if (sendWelcome)
+		recorder.record("RESERVATION", id, "CHECKED_IN", request.actor(),
+				"guests=" + (actualAdults + actualChildren) + ", notes=" + clean(request.notes()));
+
+		if (request.sendWelcome())
 			// replaced outbox.add with notifier.send
 			notifier.send(r.getGuest().getEmail(), "Welcome", "Welcome to our hotel. Room " + r.getRoom().getNumber());
 
@@ -268,10 +266,12 @@ public class HotelManager {
 
 	}
 
-	public Reservation checkOut(Long id, BigDecimal minibar, BigDecimal damages, BigDecimal lateFee,
-			String paymentMethod, String paymentReference, String actor, boolean emailInvoice) {
+	public Reservation checkOut(Long id, CheckOutRequest request) {
 
 		Reservation r = getReservation(id);
+		BigDecimal minibar = request.minibar();
+		BigDecimal damages = request.damages();
+		BigDecimal lateFee = request.lateFee();
 		if (r.getStatus() != ReservationStatus.CHECKED_IN)
 			throw new IllegalStateException("Only checked-in reservations can check out");
 		if (minibar == null || minibar.signum() < 0 || damages == null || damages.signum() < 0 || lateFee == null
@@ -281,7 +281,8 @@ public class HotelManager {
 		r.setTotalAmount(r.getTotalAmount().add(charges));
 		BigDecimal balance = r.getTotalAmount().subtract(r.getPaidAmount());
 		if (balance.signum() > 0)
-			recordPaymentInternal(r, balance, paymentMethod, paymentReference, actor);
+			recordPaymentInternal(r, balance, request.paymentMethod(), request.paymentReference(),
+					request.actor());
 		r.setStatus(ReservationStatus.CHECKED_OUT);
 		r.setActualCheckOut(LocalDateTime.now());
 		r.setUpdatedAt(LocalDateTime.now());
@@ -293,10 +294,10 @@ public class HotelManager {
 		guests.save(r.getGuest());
 
 		// replaced event.save with recorder.record
-		recorder.record("RESERVATION", id, "CHECKED_OUT", actor,
+		recorder.record("RESERVATION", id, "CHECKED_OUT", request.actor(),
 				"extra charges=" + charges + ", total=" + r.getTotalAmount());
 
-		if (emailInvoice)
+		if (request.emailInvoice())
 			// replaced outbox.add with notifier.send
 			notifier.send(r.getGuest().getEmail(), "Invoice " + r.getCode(),
 					"Total EUR " + r.getTotalAmount() + ", paid EUR " + r.getPaidAmount());

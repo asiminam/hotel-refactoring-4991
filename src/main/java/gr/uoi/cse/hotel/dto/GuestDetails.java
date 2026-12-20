@@ -8,5 +8,11 @@ public record GuestDetails(
 		String phone,
 		String country,
 		String documentNumber,
-		boolean vip) {
+		Boolean vip) {
+
+	// added the default for an unchecked vip checkbox
+	public GuestDetails {
+		if (vip == null)
+			vip = false;
+	}
 }

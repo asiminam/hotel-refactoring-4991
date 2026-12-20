@@ -52,22 +52,9 @@ public class HotelController {
 	}
 
 	@PostMapping("/reservations")
-	public String create(@RequestParam Long guestId, @RequestParam Long roomId,
-			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkIn,
-			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkOut, @RequestParam int adults,
-			@RequestParam(defaultValue = "0") int children, @RequestParam(defaultValue = "false") boolean breakfast,
-			@RequestParam(defaultValue = "false") boolean parking,
-			@RequestParam(defaultValue = "false") boolean airportTransfer,
-			@RequestParam(required = false) String specialRequests, @RequestParam String source,
-			@RequestParam(required = false) String promoCode, @RequestParam(defaultValue = "0") BigDecimal deposit,
-			@RequestParam(defaultValue = "CARD") String paymentMethod,
-			@RequestParam(defaultValue = "reception") String actor,
-			@RequestParam(defaultValue = "true") boolean sendConfirmation, RedirectAttributes f) {
+	public String create(@ModelAttribute ReservationRequest request, RedirectAttributes f) {
 		try {
-			// replaced with ReservationRequest DTO
-			ReservationRequest request = new ReservationRequest(guestId, roomId, checkIn, checkOut, adults, children,
-				breakfast, parking, airportTransfer, specialRequests, source, promoCode, deposit, paymentMethod,
-				actor, sendConfirmation);
+			// replaced the long list of form parameters with the bound ReservationRequest DTO
 			Reservation r = manager.createReservation(request);
 			f.addFlashAttribute("message", "Reservation " + r.getCode() + " created");
 			return "redirect:/reservations/" + r.getId();
@@ -97,21 +84,11 @@ public class HotelController {
 	}
 
 	@PostMapping("/reservations/{id}")
-	public String update(@PathVariable Long id, @RequestParam Long roomId,
-			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkIn,
-			@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkOut, @RequestParam int adults,
-			@RequestParam(defaultValue = "0") int children, @RequestParam(defaultValue = "false") boolean breakfast,
-			@RequestParam(defaultValue = "false") boolean parking,
-			@RequestParam(defaultValue = "false") boolean airportTransfer,
-			@RequestParam(required = false) String specialRequests, @RequestParam String source,
-			@RequestParam(required = false) String promoCode, @RequestParam(defaultValue = "reception") String actor,
-			@RequestParam(defaultValue = "true") boolean notifyGuest, RedirectAttributes f) {
+	public String update(@PathVariable Long id, @ModelAttribute ReservationUpdateRequest request,
+			RedirectAttributes f) {
 		try {
-			// replaced with ReservationUpdateRequest DTO
-			ReservationUpdateRequest request = new ReservationUpdateRequest(id, roomId, checkIn, checkOut, adults,
-				children, breakfast, parking, airportTransfer, specialRequests, source, promoCode, actor,
-				notifyGuest);
-			manager.updateReservation(request);
+			// replaced the long list of form parameters with the bound ReservationUpdateRequest DTO
+			manager.updateReservation(request.withId(id));
 			f.addFlashAttribute("message", "Reservation updated");
 			return "redirect:/reservations/" + id;
 
@@ -141,13 +118,10 @@ public class HotelController {
 	}
 
 	@PostMapping("/reservations/{id}/check-in")
-	public String checkIn(@PathVariable Long id, @RequestParam int actualAdults,
-			@RequestParam(defaultValue = "0") int actualChildren, @RequestParam String documentNumber,
-			@RequestParam(defaultValue = "false") boolean roomInspected, @RequestParam(required = false) String notes,
-			@RequestParam(defaultValue = "reception") String actor,
-			@RequestParam(defaultValue = "true") boolean sendWelcome, RedirectAttributes f) {
+	public String checkIn(@PathVariable Long id, @ModelAttribute CheckInRequest request, RedirectAttributes f) {
 		try {
-			manager.checkIn(id, actualAdults, actualChildren, documentNumber, roomInspected, notes, actor, sendWelcome);
+			// replaced the check-in form parameters with the bound CheckInRequest DTO
+			manager.checkIn(id, request);
 			f.addFlashAttribute("message", "Guest checked in");
 
 		} catch (RuntimeException e) {
@@ -159,13 +133,10 @@ public class HotelController {
 	}
 
 	@PostMapping("/reservations/{id}/check-out")
-	public String checkOut(@PathVariable Long id, @RequestParam(defaultValue = "0") BigDecimal minibar,
-			@RequestParam(defaultValue = "0") BigDecimal damages, @RequestParam(defaultValue = "0") BigDecimal lateFee,
-			@RequestParam(defaultValue = "CARD") String paymentMethod, @RequestParam String paymentReference,
-			@RequestParam(defaultValue = "reception") String actor,
-			@RequestParam(defaultValue = "true") boolean emailInvoice, RedirectAttributes f) {
+	public String checkOut(@PathVariable Long id, @ModelAttribute CheckOutRequest request, RedirectAttributes f) {
 		try {
-			manager.checkOut(id, minibar, damages, lateFee, paymentMethod, paymentReference, actor, emailInvoice);
+			// replaced the check-out form parameters with the bound CheckOutRequest DTO
+			manager.checkOut(id, request);
 			f.addFlashAttribute("message", "Guest checked out");
 
 		} catch (RuntimeException e) {
@@ -193,21 +164,12 @@ public class HotelController {
 	}
 
 	@GetMapping("/quote")
-	public String quote(@RequestParam(required = false) Long roomId,
-			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkIn,
-			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate checkOut,
-			@RequestParam(defaultValue = "1") int adults, @RequestParam(defaultValue = "0") int children,
-			@RequestParam(defaultValue = "false") boolean breakfast,
-			@RequestParam(defaultValue = "false") boolean parking,
-			@RequestParam(defaultValue = "false") boolean transfer, @RequestParam(required = false) String promoCode,
-			@RequestParam(defaultValue = "false") boolean vip, Model m) {
+	public String quote(@ModelAttribute PriceQuoteRequest request, Model m) {
 		m.addAttribute("rooms", manager.activeRooms());
-		if (roomId != null)
+		if (request.roomId() != null)
 			try {
-				// replaced with PriceQuoteRequest DTO
-				PriceQuoteRequest request = new PriceQuoteRequest(roomId, checkIn, checkOut, adults, children, breakfast,
-					parking, transfer, promoCode, vip);
-			m.addAttribute("quote", manager.quoteReservation(request));
+				// replaced the long list of query parameters with the bound PriceQuoteRequest DTO
+				m.addAttribute("quote", manager.quoteReservation(request));
 			} catch (RuntimeException e) {
 				m.addAttribute("error", e.getMessage());
 
@@ -237,13 +199,11 @@ public class HotelController {
 	}
 
 	@PostMapping("/guests")
-	public String createGuest(@RequestParam String firstName, @RequestParam String lastName, @RequestParam String email,
-			@RequestParam(required = false) String phone, @RequestParam String country,
-			@RequestParam(required = false) String documentNumber, @RequestParam(defaultValue = "false") boolean vip,
+	public String createGuest(@ModelAttribute GuestDetails details,
 			@RequestParam(defaultValue = "reception") String actor,
 			@RequestParam(defaultValue = "true") boolean sendWelcome, RedirectAttributes f) {
 		try {
-			GuestDetails details = new GuestDetails(firstName, lastName, email, phone, country, documentNumber, vip);
+			// replaced the guest form parameters with the bound GuestDetails DTO
 			manager.createGuest(details, actor, sendWelcome);
 			f.addFlashAttribute("message", "Guest created");
 			return "redirect:/guests";
@@ -257,13 +217,11 @@ public class HotelController {
 	}
 
 	@PostMapping("/guests/{id}")
-	public String updateGuest(@PathVariable Long id, @RequestParam String firstName, @RequestParam String lastName,
-			@RequestParam String email, @RequestParam(required = false) String phone, @RequestParam String country,
-			@RequestParam(required = false) String documentNumber, @RequestParam(defaultValue = "false") boolean vip,
+	public String updateGuest(@PathVariable Long id, @ModelAttribute GuestDetails details,
 			@RequestParam(defaultValue = "reception") String actor,
 			@RequestParam(defaultValue = "true") boolean sendNotice, RedirectAttributes f) {
 		try {
-			GuestDetails details = new GuestDetails(firstName, lastName, email, phone, country, documentNumber, vip);
+			// replaced the guest form parameters with the bound GuestDetails DTO
 			manager.updateGuest(id, details, actor, sendNotice);
 			f.addFlashAttribute("message", "Guest updated");
 			return "redirect:/guests";

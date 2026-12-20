@@ -1,6 +1,7 @@
 package gr.uoi.cse.hotel.service;
 
 import gr.uoi.cse.hotel.dto.PriceBreakdown;
+import gr.uoi.cse.hotel.dto.PricingRequest;
 import gr.uoi.cse.hotel.model.Room;
 
 import java.math.BigDecimal;
@@ -9,21 +10,16 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.Duration;
 
-/**
- * Owns the hotel's pricing rules. Before this class existed the same rate,
- * extra-charge and discount arithmetic was copied into three methods in
- * HotelManager; now quotation, creation and update all share one source of
- * truth.
- */
+// Service that calculates the pricing for a reservation
 public class PricingCalculator {
 
-	public PriceBreakdown calculate(Room room, LocalDate checkIn, LocalDate checkOut, int adults, int children,
-			boolean breakfast, boolean parking, boolean transfer, String promoCode, boolean vip) {
-		long nights = Duration.between(checkIn.atStartOfDay(), checkOut.atStartOfDay()).toDays();
-		BigDecimal roomAmount = calculateRoomAmount(room, checkIn, nights);
-		BigDecimal extras = calculateExtras(adults, children, nights, breakfast, parking, transfer);
+	public PriceBreakdown calculate(PricingRequest request) {
+		long nights = Duration.between(request.checkIn().atStartOfDay(), request.checkOut().atStartOfDay()).toDays();
+		BigDecimal roomAmount = calculateRoomAmount(request.room(), request.checkIn(), nights);
+		BigDecimal extras = calculateExtras(request.adults(), request.children(), nights, request.breakfast(),
+				request.parking(), request.transfer());
 		BigDecimal subtotal = roomAmount.add(extras);
-		BigDecimal discount = calculateDiscount(subtotal, roomAmount, nights, vip, promoCode);
+		BigDecimal discount = calculateDiscount(subtotal, roomAmount, nights, request.vip(), request.promoCode());
 		BigDecimal total = subtotal.subtract(discount).setScale(2, RoundingMode.HALF_UP);
 		return new PriceBreakdown(roomAmount.setScale(2, RoundingMode.HALF_UP), extras,
 				discount.setScale(2, RoundingMode.HALF_UP), total);

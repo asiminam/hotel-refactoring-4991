@@ -1,5 +1,7 @@
 package gr.uoi.cse.hotel.service;
 
+import gr.uoi.cse.hotel.dto.CheckInRequest;
+import gr.uoi.cse.hotel.dto.CheckOutRequest;
 import gr.uoi.cse.hotel.dto.GuestDetails;
 import gr.uoi.cse.hotel.dto.PriceQuoteRequest;
 import gr.uoi.cse.hotel.dto.ReservationRequest;
@@ -160,12 +162,28 @@ class HotelManagerTest {
 		r.setPaidAmount(new BigDecimal("200"));
 		r.setPaymentStatus(PaymentStatus.PAID);
 		when(reservations.findById(5L)).thenReturn(Optional.of(r));
-		manager.checkOut(5L, new BigDecimal("10"), BigDecimal.ZERO, new BigDecimal("5"), "CARD", "OUT-1", "test",
-				false);
+		manager.checkOut(5L, new CheckOutRequest(new BigDecimal("10"), BigDecimal.ZERO, new BigDecimal("5"), "CARD",
+				"OUT-1", "test", false));
 		assertEquals(new BigDecimal("215"), r.getTotalAmount());
 		assertEquals(ReservationStatus.CHECKED_OUT, r.getStatus());
 		assertEquals(1, guest.getStays());
 		assertEquals(21, guest.getLoyaltyPoints());
+
+	}
+
+	// added test for checkIn after moving the form values into CheckInRequest
+	@Test
+	void checkInMarksStayAndRoomState() {
+		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
+		r.setCheckInDate(LocalDate.now());
+		r.setCheckOutDate(LocalDate.now().plusDays(2));
+		when(reservations.findById(5L)).thenReturn(Optional.of(r));
+
+		manager.checkIn(5L, new CheckInRequest(1, 0, "AB12345", true, null, "test", false));
+
+		assertEquals(ReservationStatus.CHECKED_IN, r.getStatus());
+		assertFalse(room.isClean());
+		assertEquals("AB12345", guest.getDocumentNumber());
 
 	}
 
@@ -212,7 +230,7 @@ class HotelManagerTest {
 
 	}
 
-	// added test to keep the original rule that completed reservations cannot be edited
+	// added test to ensure that checked-out reservations cannot be edited
 	@Test
 	void cannotEditCheckedOutReservation() {
 		Reservation r = reservation(ReservationStatus.CHECKED_OUT, new BigDecimal("200"));
