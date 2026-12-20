@@ -1,7 +1,9 @@
 package gr.uoi.cse.hotel.service;
 
+import gr.uoi.cse.hotel.dto.GuestDetails;
 import gr.uoi.cse.hotel.dto.PriceQuoteRequest;
 import gr.uoi.cse.hotel.dto.ReservationRequest;
+import gr.uoi.cse.hotel.dto.ReservationUpdateRequest;
 import gr.uoi.cse.hotel.model.*;
 import gr.uoi.cse.hotel.repository.*;
 import org.junit.jupiter.api.*;
@@ -171,6 +173,58 @@ class HotelManagerTest {
 	void reportRejectsReversedPeriod() {
 		assertThrows(IllegalArgumentException.class, () -> manager.managementReport(LocalDate.of(2027, 2, 2),
 				LocalDate.of(2027, 2, 1), false, true, "TEXT"));
+
+	}
+
+	// added test for updateReservation method to ensure it changes room and dates correctly
+	@Test
+	void updateReservationChangesRoomAndDates() {
+		Reservation r = reservation(ReservationStatus.CONFIRMED, new BigDecimal("200"));
+		when(reservations.findById(5L)).thenReturn(Optional.of(r));
+		Room other = new Room("201", RoomType.FAMILY, 4, new BigDecimal("135"));
+		when(rooms.findById(2L)).thenReturn(Optional.of(other));
+
+		LocalDate in = LocalDate.now().plusDays(20);
+		LocalDate out = LocalDate.now().plusDays(22);
+		manager.updateReservation(new ReservationUpdateRequest(5L, 2L, in, out, 2, 1, true, false, false, "kids",
+				"DIRECT", null, "test", false));
+
+		assertEquals(other, r.getRoom());
+		assertEquals(in, r.getCheckInDate());
+		assertEquals(out, r.getCheckOutDate());
+		assertEquals(2, r.getAdults());
+		assertEquals(1, r.getChildren());
+		assertTrue(r.isBreakfast());
+
+	}
+
+	// added test for createGuest method to ensure it creates a guest with correct details and adds to outbox
+	@Test
+	void createsGuestFromDetails() {
+		GuestDetails details = new GuestDetails("Nikos", "Pappas", "nikos@example.com", "+30 6900000000", "Greece",
+				"AB123", false);
+		Guest created = manager.createGuest(details, "test", true);
+
+		assertEquals("Nikos", created.getFirstName());
+		assertEquals("nikos@example.com", created.getEmail());
+		assertFalse(created.isVip());
+		assertEquals(1, manager.outbox().size());
+
+	}
+
+	// added test for updateGuest method to ensure it updates guest details correctly
+	@Test
+	void updateGuestChangesProfile() {
+		Guest existing = new Guest("Maria", "Doe", "maria@example.com", "6900000000", "Greece", "AA123");
+		when(guests.findById(5L)).thenReturn(Optional.of(existing));
+		GuestDetails details = new GuestDetails("Anna", "Doe", "anna@example.com", "+30 6910000000", "Italy", "BB456",
+				true);
+
+		Guest updated = manager.updateGuest(5L, details, "test", false);
+
+		assertEquals("Anna", updated.getFirstName());
+		assertEquals("anna@example.com", updated.getEmail());
+		assertTrue(updated.isVip());
 
 	}
 

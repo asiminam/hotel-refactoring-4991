@@ -11,7 +11,6 @@ import java.math.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /** Intentionally oversized application service for a refactoring exercise. */
 @Service
@@ -124,13 +123,9 @@ public class HotelManager {
 		Guest guest = guests.findById(request.guestId()).orElseThrow(() -> new IllegalArgumentException("Guest not found"));
 		Room room = rooms.findById(request.roomId()).orElseThrow(() -> new IllegalArgumentException("Room not found"));
 
-		if (!room.isActive())
-			throw new IllegalStateException("Inactive room cannot be reserved");
-		if (request.adults() + request.children() > room.getCapacity())
-			throw new IllegalArgumentException("Guest count exceeds room capacity");
-
-		if (!reservations.overlapping(request.roomId(), request.checkIn(), request.checkOut()).isEmpty())
-			throw new IllegalStateException("Room is not available for these dates");
+		// replaced the if statements with ensureRoomAvailable
+		ensureRoomAvailable(room, request.adults(), request.children(), request.roomId(), request.checkIn(),
+				request.checkOut(), null);
 
 		// replaced the for loop with the PricingCalculator
 		PriceBreakdown price = pricing.calculate(room, request.checkIn(), request.checkOut(), request.adults(),
@@ -138,29 +133,9 @@ public class HotelManager {
 				request.promoCode(), guest.isVip());
 				
 		LocalDateTime now = LocalDateTime.now();
-		Reservation r = new Reservation();
-		r.setCode("RSV-" + now.format(DateTimeFormatter.ofPattern("yyMMddHHmmss")) + "-" + (reservations.count() + 1));
-		r.setGuest(guest);
-		r.setRoom(room);
-		r.setCheckInDate(request.checkIn());
-		r.setCheckOutDate(request.checkOut());
-		r.setAdults(request.adults());
-		r.setChildren(request.children());
-		r.setBreakfast(request.breakfast());
-		r.setParking(request.parking());
-		r.setAirportTransfer(request.airportTransfer());
-		r.setSpecialRequests(clean(request.specialRequests()));
-		r.setSource(request.source());
-		r.setRoomAmount(price.roomAmount().setScale(2, RoundingMode.HALF_UP));
-		r.setExtrasAmount(price.extrasAmount().setScale(2, RoundingMode.HALF_UP));
-		r.setDiscountAmount(price.discountAmount().setScale(2, RoundingMode.HALF_UP));
-		r.setTotalAmount(price.totalAmount());
-		r.setPaidAmount(BigDecimal.ZERO);
-		r.setPaymentStatus(PaymentStatus.UNPAID);
-		r.setStatus(request.deposit() != null && request.deposit().compareTo(BigDecimal.ZERO) > 0 ? ReservationStatus.CONFIRMED
-				: ReservationStatus.PENDING);
-		r.setCreatedAt(now);
-		r.setUpdatedAt(now);
+		
+		// replaced the Reservation constructor with buildNewReservation
+		Reservation r = buildNewReservation(request, guest, room, price);
 		r = reservations.save(r);
 
 		if (request.deposit() != null && request.deposit().compareTo(BigDecimal.ZERO) > 0)
@@ -192,13 +167,10 @@ public class HotelManager {
 		throwIfInvalid(errors);
 
 		Room room = rooms.findById(request.roomId()).orElseThrow(() -> new IllegalArgumentException("Room not found"));
-		if (!room.isActive())
-			throw new IllegalStateException("Inactive room cannot be reserved");
-		if (request.adults() + request.children() > room.getCapacity())
-			throw new IllegalArgumentException("Guest count exceeds room capacity");
-
-		if (reservations.overlapping(request.roomId(), request.checkIn(), request.checkOut()).stream().anyMatch(x -> !x.getId().equals(request.id())))
-			throw new IllegalStateException("Room is not available for these dates");
+		
+		// replaced the if statements with ensureRoomAvailable
+		ensureRoomAvailable(room, request.adults(), request.children(), request.roomId(), request.checkIn(),
+				request.checkOut(), request.id());
 
 		// replaced the for loop with the PricingCalculator
 		PriceBreakdown price = pricing.calculate(room, request.checkIn(), request.checkOut(), request.adults(),
@@ -209,22 +181,8 @@ public class HotelManager {
 				+ "/" + r.getCheckOutDate() + "->" + request.checkIn() + "/" + request.checkOut() + ", total=" + r.getTotalAmount() + "->"
 				+ price.totalAmount();
 
-		r.setRoom(room);
-		r.setCheckInDate(request.checkIn());
-		r.setCheckOutDate(request.checkOut());
-		r.setAdults(request.adults());
-		r.setChildren(request.children());
-		r.setBreakfast(request.breakfast());
-		r.setParking(request.parking());
-		r.setAirportTransfer(request.airportTransfer());
-		r.setSpecialRequests(clean(request.specialRequests()));
-		r.setSource(request.source());
-		r.setRoomAmount(price.roomAmount().setScale(2, RoundingMode.HALF_UP));
-		r.setExtrasAmount(price.extrasAmount());
-		r.setDiscountAmount(price.discountAmount().setScale(2, RoundingMode.HALF_UP));
-		r.setTotalAmount(price.totalAmount());
-		r.setUpdatedAt(LocalDateTime.now());
-		reservations.save(r);
+		// replaced the Reservation setters with applyReservationChanges
+		applyReservationChanges(r, request, room, price);
 
 		// replaced event.save with recorder.record
 		recorder.record("RESERVATION", request.id(), "UPDATED", request.actor(), changes);
@@ -241,38 +199,15 @@ public class HotelManager {
 			boolean notifyGuest) {
 
 		Reservation r = getReservation(id);
-		if (r.getStatus() == ReservationStatus.CHECKED_IN || r.getStatus() == ReservationStatus.CHECKED_OUT)
-			throw new IllegalStateException("Checked-in or completed stay cannot be cancelled");
-		if (r.getStatus() == ReservationStatus.CANCELLED)
-			throw new IllegalStateException("Reservation is already cancelled");
-		if (reason == null || reason.trim().length() < 5)
-			throw new IllegalArgumentException("Cancellation reason must have at least 5 characters");
 
-		BigDecimal fee = BigDecimal.ZERO;
-		long days = Duration.between(LocalDate.now().atStartOfDay(), r.getCheckInDate().atStartOfDay()).toDays();
-		if (!waiveFee) {
-			if (days < 1)
-				fee = r.getTotalAmount();
-			else if (days < 3)
-				fee = r.getTotalAmount().multiply(new BigDecimal("0.50"));
-			else if (days < 7)
-				fee = r.getRoomAmount().divide(
-						new BigDecimal(
-								Math.max(1,
-										Duration.between(r.getCheckInDate().atStartOfDay(),
-												r.getCheckOutDate().atStartOfDay()).toDays())),
-						2, RoundingMode.HALF_UP);
+		// replaced the if statements with ensureCancellable
+		ensureCancellable(r, reason);
+		
+		// replaced the cancellation fee calculation with cancellationFee
+		BigDecimal fee = cancellationFee(r, waiveFee);
 
-		}
-
-		BigDecimal refundAmount = r.getPaidAmount().subtract(fee).max(BigDecimal.ZERO);
-		if (refund && refundAmount.compareTo(BigDecimal.ZERO) > 0) {
-			payments.save(new Payment(r, refundAmount.negate(), "REFUND", "CANCEL-" + r.getCode(), LocalDateTime.now(),
-					true));
-			r.setPaidAmount(r.getPaidAmount().subtract(refundAmount));
-			r.setPaymentStatus(PaymentStatus.REFUNDED);
-
-		}
+		// replaced the refund calculation with refundCancelledReservation
+		BigDecimal refundAmount = refundCancelledReservation(r, fee, refund);
 
 		r.setStatus(ReservationStatus.CANCELLED);
 		r.setUpdatedAt(LocalDateTime.now());
@@ -576,6 +511,112 @@ public class HotelManager {
 	private void throwIfInvalid(List<String> errors) {
 		if (!errors.isEmpty())
 			throw new IllegalArgumentException(String.join("; ", errors));
+	}
+
+	private void ensureRoomAvailable(Room room, int adults, int children, Long roomId, LocalDate checkIn,
+			LocalDate checkOut, Long excludedReservationId) {
+		if (!room.isActive())
+			throw new IllegalStateException("Inactive room cannot be reserved");
+		if (adults + children > room.getCapacity())
+			throw new IllegalArgumentException("Guest count exceeds room capacity");
+
+		boolean overlaps;
+		if (excludedReservationId == null) {
+			overlaps = !reservations.overlapping(roomId, checkIn, checkOut).isEmpty();
+		} else {
+			overlaps = reservations.overlapping(roomId, checkIn, checkOut).stream()
+					.anyMatch(x -> !x.getId().equals(excludedReservationId));
+		}
+		if (overlaps)
+			throw new IllegalStateException("Room is not available for these dates");
+	}
+
+	private Reservation buildNewReservation(ReservationRequest request, Guest guest, Room room,
+			PriceBreakdown price) {
+		LocalDateTime now = LocalDateTime.now();
+		Reservation r = new Reservation();
+		r.setCode("RSV-" + now.format(DateTimeFormatter.ofPattern("yyMMddHHmmss")) + "-" + (reservations.count() + 1));
+		r.setGuest(guest);
+		r.setRoom(room);
+		r.setCheckInDate(request.checkIn());
+		r.setCheckOutDate(request.checkOut());
+		r.setAdults(request.adults());
+		r.setChildren(request.children());
+		r.setBreakfast(request.breakfast());
+		r.setParking(request.parking());
+		r.setAirportTransfer(request.airportTransfer());
+		r.setSpecialRequests(clean(request.specialRequests()));
+		r.setSource(request.source());
+		r.setRoomAmount(price.roomAmount());
+		r.setExtrasAmount(price.extrasAmount());
+		r.setDiscountAmount(price.discountAmount());
+		r.setTotalAmount(price.totalAmount());
+		r.setPaidAmount(BigDecimal.ZERO);
+		r.setPaymentStatus(PaymentStatus.UNPAID);
+		r.setStatus(request.deposit() != null && request.deposit().compareTo(BigDecimal.ZERO) > 0
+				? ReservationStatus.CONFIRMED
+				: ReservationStatus.PENDING);
+		r.setCreatedAt(now);
+		r.setUpdatedAt(now);
+		return r;
+	}
+
+	private void applyReservationChanges(Reservation r, ReservationUpdateRequest request, Room room,
+			PriceBreakdown price) {
+		r.setRoom(room);
+		r.setCheckInDate(request.checkIn());
+		r.setCheckOutDate(request.checkOut());
+		r.setAdults(request.adults());
+		r.setChildren(request.children());
+		r.setBreakfast(request.breakfast());
+		r.setParking(request.parking());
+		r.setAirportTransfer(request.airportTransfer());
+		r.setSpecialRequests(clean(request.specialRequests()));
+		r.setSource(request.source());
+		r.setRoomAmount(price.roomAmount());
+		r.setExtrasAmount(price.extrasAmount());
+		r.setDiscountAmount(price.discountAmount());
+		r.setTotalAmount(price.totalAmount());
+		r.setUpdatedAt(LocalDateTime.now());
+		reservations.save(r);
+	}
+
+	private void ensureCancellable(Reservation r, String reason) {
+		if (r.getStatus() == ReservationStatus.CHECKED_IN || r.getStatus() == ReservationStatus.CHECKED_OUT)
+			throw new IllegalStateException("Checked-in or completed stay cannot be cancelled");
+		if (r.getStatus() == ReservationStatus.CANCELLED)
+			throw new IllegalStateException("Reservation is already cancelled");
+		if (reason == null || reason.trim().length() < 5)
+			throw new IllegalArgumentException("Cancellation reason must have at least 5 characters");
+	}
+
+	private BigDecimal cancellationFee(Reservation r, boolean waiveFee) {
+		BigDecimal fee = BigDecimal.ZERO;
+		long days = Duration.between(LocalDate.now().atStartOfDay(), r.getCheckInDate().atStartOfDay()).toDays();
+		if (!waiveFee) {
+			if (days < 1)
+				fee = r.getTotalAmount();
+			else if (days < 3)
+				fee = r.getTotalAmount().multiply(new BigDecimal("0.50"));
+			else if (days < 7)
+				fee = r.getRoomAmount().divide(
+						new BigDecimal(Math.max(1,
+								Duration.between(r.getCheckInDate().atStartOfDay(),
+										r.getCheckOutDate().atStartOfDay()).toDays())),
+						2, RoundingMode.HALF_UP);
+		}
+		return fee;
+	}
+
+	private BigDecimal refundCancelledReservation(Reservation r, BigDecimal fee, boolean refund) {
+		BigDecimal refundAmount = r.getPaidAmount().subtract(fee).max(BigDecimal.ZERO);
+		if (refund && refundAmount.compareTo(BigDecimal.ZERO) > 0) {
+			payments.save(new Payment(r, refundAmount.negate(), "REFUND", "CANCEL-" + r.getCode(), LocalDateTime.now(),
+					true));
+			r.setPaidAmount(r.getPaidAmount().subtract(refundAmount));
+			r.setPaymentStatus(PaymentStatus.REFUNDED);
+		}
+		return refundAmount;
 	}
 
 }
