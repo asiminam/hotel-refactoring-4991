@@ -1,1 +1,4 @@
+gr/uoi/cse/hotel/HotelApplicationTests.class
 gr/uoi/cse/hotel/service/HotelManagerTest.class
+gr/uoi/cse/hotel/web/HotelControllerTest$RecordingHotelManager.class
+gr/uoi/cse/hotel/web/HotelControllerTest.class

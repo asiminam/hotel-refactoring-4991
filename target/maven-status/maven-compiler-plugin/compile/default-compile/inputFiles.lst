@@ -1,8 +1,11 @@
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/HotelApplication.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/config/DemoData.java
+/Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/dto/CheckInRequest.java
+/Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/dto/CheckOutRequest.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/dto/GuestDetails.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/dto/PriceBreakdown.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/dto/PriceQuoteRequest.java
+/Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/dto/PricingRequest.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/dto/ReservationRequest.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/dto/ReservationUpdateRequest.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/model/Guest.java
@@ -20,8 +23,14 @@
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/repository/RoomRepository.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/EventRecorder.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/GuestNotifier.java
+/Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/GuestService.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/GuestValidator.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/HotelManager.java
+/Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/PaymentService.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/PricingCalculator.java
+/Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/ReportService.java
+/Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/ReservationService.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/ReservationValidator.java
+/Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/RoomService.java
+/Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/service/StayService.java
 /Users/semi/hotel-refactoring-4991/src/main/java/gr/uoi/cse/hotel/web/HotelController.java

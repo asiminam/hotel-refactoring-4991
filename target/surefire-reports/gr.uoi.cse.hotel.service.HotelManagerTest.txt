@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: gr.uoi.cse.hotel.service.HotelManagerTest
 -------------------------------------------------------------------------------
-Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.703 s -- in gr.uoi.cse.hotel.service.HotelManagerTest
+Tests run: 21, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.245 s -- in gr.uoi.cse.hotel.service.HotelManagerTest
